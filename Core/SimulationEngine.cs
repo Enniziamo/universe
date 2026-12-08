@@ -22,6 +22,8 @@ public class SimulationEngine
     private string lastEpoch = "";
     private int lastCellCount;
     private bool extinctionLogged;
+    private int lastStarCount;
+    private int lastNeutronStarCount;
 
     public SimulationEngine(
         SimulationConfig config,
@@ -41,6 +43,8 @@ public class SimulationEngine
 
         lastEpoch = world.Epoch;
         lastCellCount = world.LivingCellCount;
+        lastStarCount = world.StarCount;
+        lastNeutronStarCount = world.NeutronStarCount;
     }
 
     public async Task RunAsync(CancellationToken token)
@@ -119,6 +123,7 @@ public class SimulationEngine
         Spacetime.Update(world);
 
         Gravity.Step(world, dt);
+        UpdateCelestialBodies(world, dt);
         chemistry.Step(world, dt);
         ecosystem.Step(world, dt);
 
@@ -134,6 +139,17 @@ public class SimulationEngine
         }
 
         CheckMilestones();
+    }
+
+    private static void UpdateCelestialBodies(WorldState world, double dt)
+    {
+        // Keep star positions stable for now; planets orbit their stars.
+        foreach (var planet in world.Planets)
+        {
+            var star = world.Stars.FirstOrDefault(s => s.Id == planet.StarId && s.Alive);
+            if (star != null)
+                planet.UpdateOrbit(world.Age, star.Position);
+        }
     }
 
     private void CheckMilestones()
@@ -167,6 +183,31 @@ public class SimulationEngine
                 "Ilk organik bilesikler belirdi: " +
                 $"{world.OrganicMoleculeCount} molekul.");
         }
+
+        if (!world.FirstStarLogged && world.StarCount > 0)
+        {
+            world.FirstStarLogged = true;
+            logger.Log($"Yildiz sistemleri olustu: {world.StarCount} yildiz, {world.PlanetCount} gezegen.");
+        }
+
+        if (!world.FirstPlanetLogged && world.HabitablePlanetCount > 0)
+        {
+            world.FirstPlanetLogged = true;
+            var p = world.Planets.First(x => x.IsHabitable);
+            logger.Log($"Yasanabilir gezegen bulundu: {p.Name} ({p.TypeName}, {p.SurfaceTemperatureK:F0}K).");
+        }
+
+        int neutron = world.NeutronStarCount;
+        if (!world.FirstNeutronStarLogged && neutron > 0)
+        {
+            world.FirstNeutronStarLogged = true;
+            logger.Log($"Ilk notron yildizi gozlemlendi. Toplam: {neutron}.");
+        }
+        else if (neutron > lastNeutronStarCount && world.FirstNeutronStarLogged)
+        {
+            logger.Log($"Yeni notron yildizi olustu. Toplam: {neutron}.");
+        }
+        lastNeutronStarCount = neutron;
 
         if (!world.FirstBlackHoleLogged &&
             world.BlackHoles.Count > 0)
@@ -225,6 +266,8 @@ public class SimulationEngine
             $"atom {world.LivingAtomCount,4} | " +
             $"molekul {world.LivingMoleculeCount,4} " +
             $"(organik {world.OrganicMoleculeCount,3}) | " +
+            $"yildiz {world.StarCount,3} (notron {world.NeutronStarCount,2}) | " +
+            $"gezegen {world.PlanetCount,3} | " +
             $"kara delik {world.BlackHoles.Count,2} | " +
             $"hucre {world.LivingCellCount,4} | " +
             $"tur {world.SpeciesCount,3}");

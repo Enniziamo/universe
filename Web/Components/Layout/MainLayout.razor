@@ -1,0 +1,25 @@
+@inherits LayoutComponentBase
+
+<div class="app-shell">
+    <header class="topbar">
+        <div class="brand">
+            <div class="logo">BH</div>
+            <div>
+                <div class="brand-title">BLACKHOLE UNIVERSE</div>
+                <div class="brand-sub">real-time cosmic simulation</div>
+            </div>
+        </div>
+        <div class="topbar-right">
+            <span class="pill live-pill"><span class="dot"></span> LIVE</span>
+            <a class="pill link-pill" href="/api/state" target="_blank">API</a>
+        </div>
+    </header>
+
+    <main class="content">
+        @Body
+    </main>
+
+    <footer class="footer">
+        <span>Engine keeps running in-process. Blazor dashboard reads immutable snapshots.</span>
+    </footer>
+</div>

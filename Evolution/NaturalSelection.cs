@@ -51,17 +51,25 @@ public static class NaturalSelection
         WorldState world)
     {
         var environment = world.Environment;
+        var planet = world.Planets.FirstOrDefault(p => p.Id == cell.PlanetId);
 
         double fitness = cell.Energy;
 
         double resilience = Genetics.Trait(
             cell.Genome, Genetics.GeneResilience);
 
-        double distance = Math.Abs(
-            environment.Temperature - 300.0);
+        double localTemp = planet?.SurfaceTemperatureK ?? environment.Temperature;
+        double distance = Math.Abs(localTemp - 295.0);
 
         fitness += resilience *
                    Math.Max(0.0, 220.0 - distance) * 0.15;
+
+        if (planet != null)
+        {
+            fitness += planet.HabitabilityScore * 20.0;
+            fitness += planet.Water * 5.0;
+            fitness += planet.Oxygen * 3.0;
+        }
 
         fitness += cell.Generation * 0.05;
 

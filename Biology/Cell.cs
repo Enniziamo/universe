@@ -20,6 +20,8 @@ public sealed class Cell
 
     public Vec3 Position { get; set; }
 
+    public int PlanetId { get; set; }
+
     public int Generation { get; set; }
 
     public double Fitness { get; set; }
@@ -39,13 +41,13 @@ public sealed class Cell
 
     public string TrophicLevel =>
         IsProducer
-            ? "Uretici"
+            ? "Producer"
             : Genetics.Trait(
                 Genome, Genetics.GeneAggression) > 0.55
-                ? "EtcIl"
-                : "Otcul";
+                ? "Carnivore"
+                : "Herbivore";
 
     public override string ToString()
-        => $"Hucre#{Id} [{TrophicLevel}] " +
-           $"enerji={Energy:F1} yas={Age:F1}";
+        => $"Cell#{Id} [{TrophicLevel}] " +
+           $"energy={Energy:F1} age={Age:F1}";
 }

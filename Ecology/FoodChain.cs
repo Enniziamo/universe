@@ -37,18 +37,32 @@ public static class FoodChain
         double aggression = Genetics.Trait(
             predator.Genome, Genetics.GeneAggression);
 
-        if (aggression < 0.5)
+        if (aggression < 0.35)
             return;
+
+        var predatorLevel = Classify(predator);
 
         Cell? prey = null;
         double bestDistance = 2.5;
 
         foreach (var candidate in world.Cells)
         {
-            if (!candidate.Alive)
+            if (!candidate.Alive || candidate.Id == predator.Id)
                 continue;
 
-            if (candidate.Id == predator.Id)
+            // Aynı gezegen dışındaki canlılarla doğrudan etkileşim yok.
+            if (predator.PlanetId != candidate.PlanetId)
+                continue;
+
+            bool canEat = predatorLevel == TrophicLevel.Carnivore
+                ? !candidate.IsProducer
+                : candidate.IsProducer;
+
+            if (!canEat)
+                continue;
+
+            // Güçlü/türe yakın avı kaçırma ihtimali.
+            if (candidate.Size > predator.Size * 1.4)
                 continue;
 
             double distance = Vec3.Distance(

@@ -340,7 +340,7 @@ public static class Gravity
     {
         return Vec3.Distance(
                    blackHole.Position, position) <=
-               blackHole.Radius + radius;
+               blackHole.Radius;
     }
 
     private static void MergeCollisions(WorldState world)

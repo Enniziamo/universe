@@ -33,6 +33,8 @@ public class SimulationConfig
 
     public int CarryingCapacity { get; set; } = 600;
 
+    public int InitialStarCount { get; set; } = 16;
+
     public bool EnableLife { get; set; } = true;
 
     public int StatusIntervalTicks { get; set; } = 25;

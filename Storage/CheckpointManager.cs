@@ -66,7 +66,35 @@ namespace BlackHoleUniverse.Storage
             world.Random.Restore(state.RandomState);
             world.Tick = state.Tick;
 
+            // Backward-compat: older saves didn't have star/planet systems.
+            EnsureCelestialBodies(world, config);
+
             return world;
+        }
+        private static void EnsureCelestialBodies(WorldState world, SimulationConfig config)
+        {
+            if (world.Stars.Count > 0 || world.Planets.Count > 0)
+                return;
+
+            int starCount = Math.Clamp(config.InitialStarCount, 6, 40);
+            for (int i = 0; i < starCount; i++)
+            {
+                var star = BlackHoleUniverse.Physics.Star.Create(world.Random, world.NewId(), config.InitialUniverseRadius * 0.8);
+                world.Stars.Add(star);
+
+                int planetCount = world.Random.Next(2, 7);
+                for (int p = 0; p < planetCount; p++)
+                {
+                    var planet = BlackHoleUniverse.Physics.Planet.Create(
+                        world.Random,
+                        world.NewId(),
+                        star,
+                        p,
+                        star.SurfaceTemperatureK);
+                    planet.UpdateOrbit(world.Age, star.Position);
+                    world.Planets.Add(planet);
+                }
+            }
         }
     }
 }

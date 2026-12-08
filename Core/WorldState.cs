@@ -37,6 +37,10 @@ public sealed class WorldState
 
     public List<Cell> Cells { get; set; } = new();
 
+    public List<Star> Stars { get; set; } = new();
+
+    public List<Planet> Planets { get; set; } = new();
+
     public List<BlackHole> BlackHoles { get; set; } = new();
 
     public List<Population> Populations { get; set; } = new();
@@ -48,6 +52,12 @@ public sealed class WorldState
     public bool FirstMoleculeLogged { get; set; }
 
     public bool FirstOrganicLogged { get; set; }
+
+    public bool FirstStarLogged { get; set; }
+
+    public bool FirstPlanetLogged { get; set; }
+
+    public bool FirstNeutronStarLogged { get; set; }
 
     public bool FirstBlackHoleLogged { get; set; }
 
@@ -87,6 +97,19 @@ public sealed class WorldState
         Populations.Count(p => p.Count > 0);
 
     [JsonIgnore]
+    public int StarCount => Stars.Count(s => s.Alive);
+
+    [JsonIgnore]
+    public int PlanetCount => Planets.Count;
+
+    [JsonIgnore]
+    public int HabitablePlanetCount => Planets.Count(p => p.IsHabitable);
+
+    [JsonIgnore]
+    public int NeutronStarCount =>
+        Stars.Count(s => s.Alive && s.Kind == StarKind.NeutronStar);
+
+    [JsonIgnore]
     public double TotalMass
     {
         get
@@ -94,6 +117,8 @@ public sealed class WorldState
             double mass = Matter.Where(m => m.Alive).Sum(m => m.Mass);
             mass += Atoms.Where(a => a.Alive).Sum(a => a.Mass);
             mass += Molecules.Where(m => m.Alive).Sum(m => m.Mass);
+            mass += Stars.Where(s => s.Alive).Sum(s => s.Mass);
+            mass += Planets.Sum(p => p.Mass * 0.001); // küçük katkı
             mass += BlackHoles.Sum(b => b.Mass);
             return mass;
         }

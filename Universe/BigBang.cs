@@ -64,6 +64,9 @@ public static class BigBang
             });
         }
 
+        // Yıldız sistemleri ve gezegenler (Big Bang sonrası oluşumun basitleştirilmiş temsili).
+        CreateStarSystems(world, config, random);
+
         return world;
     }
 
@@ -71,7 +74,33 @@ public static class BigBang
     {
         return "Buyuk Patlama gerceklesti. " +
                $"Sicaklik {world.Temperature:E2} K, " +
-               $"{world.LivingMatterCount} madde parcacigi.";
+               $"{world.LivingMatterCount} madde parcacigi, " +
+               $"{world.StarCount} yildiz, {world.PlanetCount} gezegen.";
+    }
+
+    private static void CreateStarSystems(
+        WorldState world,
+        SimulationConfig config,
+        RandomManager random)
+    {
+        int starCount = Math.Clamp(config.InitialStarCount, 6, 40);
+        for (int i = 0; i < starCount; i++)
+        {
+            var star = Star.Create(random, world.NewId(), config.InitialUniverseRadius * 0.8);
+            world.Stars.Add(star);
+
+            int planetCount = random.Next(2, 7);
+            for (int p = 0; p < planetCount; p++)
+            {
+                var planet = Planet.Create(
+                    random,
+                    world.NewId(),
+                    star,
+                    p,
+                    star.SurfaceTemperatureK);
+                world.Planets.Add(planet);
+            }
+        }
     }
 
     private static Vec3 RandomPointInSphere(

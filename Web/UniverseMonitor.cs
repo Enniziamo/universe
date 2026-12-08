@@ -1,5 +1,6 @@
 using BlackHoleUniverse.Core;
 using BlackHoleUniverse.Ecology;
+using BlackHoleUniverse.Physics;
 using BlackHoleUniverse.Storage;
 using BlackHoleUniverse.Universe;
 
@@ -10,6 +11,10 @@ public sealed record CountsDto(
     int Atoms,
     int Molecules,
     int OrganicMolecules,
+    int Stars,
+    int Planets,
+    int HabitablePlanets,
+    int NeutronStars,
     int BlackHoles,
     int Cells,
     int Species,
@@ -27,6 +32,9 @@ public sealed record EnvironmentDto(
 public sealed record PopulationDto(
     string SpeciesKey,
     string Name,
+    int PlanetId,
+    string PlanetName,
+    string PlanetType,
     int Count,
     int Generation,
     double AverageEnergy,
@@ -34,6 +42,34 @@ public sealed record PopulationDto(
     double AverageSize,
     bool IsProducer,
     string TrophicLevel);
+
+public sealed record StarDto(
+    int Id,
+    string Name,
+    string Kind,
+    double Mass,
+    double Radius,
+    double SurfaceTemperatureK,
+    double Luminosity,
+    int PlanetCount,
+    int LifeBearingPlanetCount);
+
+public sealed record PlanetDto(
+    int Id,
+    string Name,
+    int StarId,
+    string StarName,
+    string Type,
+    double OrbitRadius,
+    double Mass,
+    double SurfaceTemperatureK,
+    double Water,
+    double Oxygen,
+    double Atmosphere,
+    double HabitabilityScore,
+    bool HasLife,
+    int CellCount,
+    int SpeciesCount);
 
 public sealed record BlackHoleDto(
     int Id,
@@ -50,6 +86,9 @@ public sealed record HistoryPoint(
     int Atoms,
     int Molecules,
     int OrganicMolecules,
+    int Stars,
+    int Planets,
+    int HabitablePlanets,
     int Cells,
     int Species,
     double Shannon,
@@ -68,6 +107,8 @@ public sealed record UniverseSnapshot(
     DateTime CapturedAtUtc,
     CountsDto Counts,
     EnvironmentDto Environment,
+    IReadOnlyList<StarDto> Stars,
+    IReadOnlyList<PlanetDto> Planets,
     IReadOnlyList<PopulationDto> Populations,
     IReadOnlyList<BlackHoleDto> BlackHoles,
     IReadOnlyList<EventDto> Events,
@@ -79,16 +120,17 @@ public sealed record EventDto(
     DateTime CreatedAtUtc);
 
 /// <summary>
-/// Simulasyon thread'i ile web thread'leri arasinda kopru.
-/// Motor her turda degismez bir snapshot yayinlar; HTTP istekleri
-/// yalnizca bu snapshot'i okur, canli WorldState'e dokunmaz.
+/// Bridge between simulation thread and web/UI thread.
+/// Publishes immutable snapshots so readers never touch mutable world state.
 /// </summary>
 public sealed class UniverseMonitor
 {
     public const int HistoryLimit = 600;
 
-    private const int MaxPopulations = 100;
-    private const int MaxEvents = 40;
+    private const int MaxPopulations = 120;
+    private const int MaxEvents = 60;
+    private const int MaxStars = 60;
+    private const int MaxPlanets = 120;
 
     private readonly object gate = new();
     private readonly Queue<HistoryPoint> history = new();
@@ -128,6 +170,61 @@ public sealed class UniverseMonitor
 
         var environment = world.Environment;
 
+        var cellsByPlanet = world.Cells
+            .Where(c => c.Alive)
+            .GroupBy(c => c.PlanetId)
+            .ToDictionary(g => g.Key, g => g.ToList());
+
+        var stars = world.Stars
+            .Where(s => s.Alive)
+            .OrderByDescending(s => s.Mass)
+            .Take(MaxStars)
+            .Select(s =>
+            {
+                var planetList = world.Planets.Where(p => p.StarId == s.Id).ToList();
+                int lifePlanets = planetList.Count(p => p.HasLife || (cellsByPlanet.TryGetValue(p.Id, out var cc) && cc.Count > 0));
+                return new StarDto(
+                    s.Id,
+                    s.Name,
+                    s.KindName,
+                    s.Mass,
+                    s.Radius,
+                    s.SurfaceTemperatureK,
+                    s.Luminosity,
+                    planetList.Count,
+                    lifePlanets);
+            })
+            .ToList();
+
+        var planets = world.Planets
+            .OrderByDescending(p => p.HasLife)
+            .ThenByDescending(p => p.HabitabilityScore)
+            .ThenBy(p => p.StarId)
+            .ThenBy(p => p.OrbitRadius)
+            .Take(MaxPlanets)
+            .Select(p =>
+            {
+                cellsByPlanet.TryGetValue(p.Id, out var planetCells);
+                planetCells ??= new List<Biology.Cell>();
+                return new PlanetDto(
+                    p.Id,
+                    p.Name,
+                    p.StarId,
+                    p.StarName,
+                    p.TypeName,
+                    p.OrbitRadius,
+                    p.Mass,
+                    p.SurfaceTemperatureK,
+                    p.Water,
+                    p.Oxygen,
+                    p.Atmosphere,
+                    p.HabitabilityScore,
+                    p.HasLife || planetCells.Count > 0,
+                    planetCells.Count,
+                    planetCells.Select(c => c.SpeciesKey).Distinct().Count());
+            })
+            .ToList();
+
         var populations = world.Populations
             .Where(p => p.Count > 0)
             .OrderByDescending(p => p.Count)
@@ -135,6 +232,9 @@ public sealed class UniverseMonitor
             .Select(p => new PopulationDto(
                 p.SpeciesKey,
                 p.Name,
+                p.PlanetId,
+                p.PlanetName,
+                p.PlanetType,
                 p.Count,
                 p.Generation,
                 p.AverageEnergy,
@@ -178,6 +278,10 @@ public sealed class UniverseMonitor
                 world.LivingAtomCount,
                 world.LivingMoleculeCount,
                 world.OrganicMoleculeCount,
+                world.StarCount,
+                world.PlanetCount,
+                world.HabitablePlanetCount,
+                world.NeutronStarCount,
                 world.BlackHoles.Count,
                 world.LivingCellCount,
                 world.SpeciesCount,
@@ -190,6 +294,8 @@ public sealed class UniverseMonitor
                 environment.Radiation,
                 environment.Habitability,
                 environment.CarryingCapacity),
+            stars,
+            planets,
             populations,
             blackHoles,
             events,
@@ -208,6 +314,9 @@ public sealed class UniverseMonitor
             world.LivingAtomCount,
             world.LivingMoleculeCount,
             world.OrganicMoleculeCount,
+            world.StarCount,
+            world.PlanetCount,
+            world.HabitablePlanetCount,
             world.LivingCellCount,
             world.SpeciesCount,
             Biodiversity.ShannonIndex(world.Cells),
