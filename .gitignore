@@ -1,0 +1,6 @@
+bin/
+obj/
+universe.db
+universe.db-shm
+universe.db-wal
+*.log
